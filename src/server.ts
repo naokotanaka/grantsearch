@@ -604,6 +604,7 @@ function getDashboardHtml(): string {
         <p>・外国にルーツを持つ人の支援</p>
         <p>・児童の健全育成 / 居場所づくり</p>
         <p>・学習支援</p>
+        <p>・防災（平時の備え）</p>
       </div>
     </div>
 

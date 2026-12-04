@@ -257,7 +257,7 @@ function generateMarkdownReport(sections: Sections, timestamp: string): void {
   lines.push("# 助成金・補助金 レポート");
   lines.push("");
   lines.push(
-    `**対象分野:** 子育て支援 / 子ども食堂 / 外国にルーツを持つ人の支援 / 居場所づくり / 学習支援`,
+    `**対象分野:** 子育て支援 / 子ども食堂 / 外国にルーツを持つ人の支援 / 居場所づくり / 学習支援 / 防災（平時の備え）`,
   );
   lines.push(
     `**生成日:** ${dayjs().format("YYYY年MM月DD日")} ｜ **件数:** ${total}件`,
@@ -455,7 +455,7 @@ function generateHtmlReport(sections: Sections, timestamp: string): void {
   <div class="container">
     <h1>助成金・補助金 レポート</h1>
     <p class="meta">
-      <strong>対象分野:</strong> 子育て支援 / 子ども食堂 / 外国にルーツを持つ人の支援 / 居場所づくり / 学習支援<br>
+      <strong>対象分野:</strong> 子育て支援 / 子ども食堂 / 外国にルーツを持つ人の支援 / 居場所づくり / 学習支援 / 防災（平時の備え）<br>
       <strong>生成日:</strong> ${dayjs().format("YYYY年MM月DD日")} ｜ <strong>件数:</strong> ${total}件
     </p>
 `;
