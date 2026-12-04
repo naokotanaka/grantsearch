@@ -25,7 +25,7 @@ import {
   checkOpenings,
   createOpeningJudge,
 } from "../enrich/ai-opening-checker";
-import { Grant, EXCLUDE_KEYWORDS } from "../models/grant";
+import { Grant } from "../models/grant";
 import {
   getDatabase,
   upsertGrants,
@@ -46,7 +46,7 @@ import {
 import { enrichGrants } from "../enrich/ai-enricher";
 import { createAiJudge, matchPrograms } from "../enrich/ai-matcher";
 import { lastDeadlineDate, normalizeOrgName } from "./dedupe";
-import { isOtherMunicipality } from "./scope-rules";
+import { isOtherMunicipality, findExcludeKeyword } from "./scope-rules";
 
 /** 国の公募の一覧ページを読むHTTPクライアント（他のスクレイパーと同じ User-Agent） */
 const govHttp = axios.create({
@@ -253,7 +253,7 @@ export async function searchAllSources(): Promise<Grant[]> {
   const inScope = deduped.filter((g) => {
     if (g.humanJudgment === "関係あり") return true;
     const text = g.name + g.targetProjects;
-    const hit = EXCLUDE_KEYWORDS.find((kw) => text.includes(kw));
+    const hit = findExcludeKeyword(text);
     if (hit) {
       console.log(`  ✗ 分野外のため除外: ${g.name.slice(0, 40)}（${hit}）`);
       return false;

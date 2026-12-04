@@ -186,6 +186,8 @@ export const DISCOVERY_KEYWORDS = [
   "多世代交流",
   "プレーパーク",
   "ヤングケアラー",
+  "防災",
+  "減災",
 ];
 
 /**
@@ -193,6 +195,12 @@ export const DISCOVERY_KEYWORDS = [
  * （当団体の活動分野外。被災地・災害支援は行わない方針）
  */
 export const EXCLUDE_KEYWORDS = ["被災", "震災", "災害", "復興", "被災地"];
+
+/**
+ * 除外キーワードに当たっても、これらを含めば除外しない
+ * （平時に災害に備えるための助成は対象。docs/2026-12-04-bosai-grants-design.md）
+ */
+export const EXCLUDE_EXCEPTION_KEYWORDS = ["防災", "減災", "備え"];
 
 /** 検索対象の事業分野 */
 export const TARGET_FIELDS = [
@@ -203,4 +211,5 @@ export const TARGET_FIELDS = [
   "居場所づくり",
   "学習支援",
   "地域福祉",
+  "防災（平時の備え）",
 ];

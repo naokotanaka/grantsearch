@@ -13,6 +13,7 @@
 - 外国にルーツを持つ人の支援
 - 児童の健全育成・居場所づくり
 - 学習支援
+- 防災（平時の備え。被災地支援・災害の復興の支援は対象外。`docs/2026-12-04-bosai-grants-design.md`）
 
 対象地域：**全国**、**愛知県**、**長久手市**。
 
@@ -86,6 +87,8 @@ CLI のエントリポイント（`src/index.ts`）は `process.argv[2]`
      優先し、id を維持します。まとめた組は `merge_log` に記録し、レポート下部に
      「今回まとめた行」として表示します（誤ってまとめたことに気づくため）。
    - `EXCLUDE_KEYWORDS`（被災・災害・復興など、当団体の分野外）に該当するものを除外します。
+     ただし「防災」「減災」「備え」を含むもの（`EXCLUDE_EXCEPTION_KEYWORDS`）は平時の備えの
+     助成として残します（`findExcludeKeyword()`、`src/scrapers/scope-rules.ts`）。
    - **募集開始チェック（`src/enrich/ai-opening-checker.ts` の `checkOpenings()`）**：
      募集前の全プログラム（＋👍で募集中でない行）について、手動URL・前回のURL・その
      1段上のページを読み、Claude（`CLAUDE_OPENING_MODEL`、既定 `claude-sonnet-5-5`）に「新しい回の募集告知が

@@ -24,6 +24,8 @@ export class NewsDiscoveryScraper extends BaseScraper {
     "不登校 居場所 助成 募集",
     "体験格差 助成 募集",
     "ひとり親 支援 助成 募集",
+    "防災 助成 募集 NPO",
+    "防災 子育て 助成",
   ];
 
   /** 掲載する記事の新しさ（日数） */

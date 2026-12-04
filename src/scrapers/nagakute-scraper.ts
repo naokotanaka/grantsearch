@@ -33,6 +33,7 @@ export class NagakuteScraper extends BaseScraper {
     "市民活動",
     "協働",
     "ボランティア",
+    "防災",
   ];
 
   /** 助成金・補助金の項目らしさを示す語（一覧の無関係な行や見出しを除外するため） */
