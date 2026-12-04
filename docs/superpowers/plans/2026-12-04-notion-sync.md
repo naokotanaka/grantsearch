@@ -284,7 +284,8 @@
   ```
 - Notion の欄（設計書の表から変えたもの）
   - 人が書く欄：`判定`（セレクト。`JUDGMENT_OPTIONS`）、`募集要項のページ`（URL。`manual_url` と対応）、`確かめた締切`・`確かめた助成額`・`確かめた助成期間`・`確かめた人件費`・`確かめた謝金`・`確かめた家賃`（テキスト）、`確かめた出典`（URL。`human_inputs.confirmedSource` だけに写す）、`確かめた日`（日付）、`メモ`（テキスト）、`地域`（テキスト。grantsearch は空のときだけ書く）
-  - grantsearch が書く欄に足す：`区分`（セレクト：今募集中／募集予定／新着・発見／要確認／掲載なし）、`締切日`（日付。`deadlineDate`）、`まとめ先`（URL）、`書き込んだ日`（日付）
+  - grantsearch が書く欄に足す：`区分`（セレクト：今募集中／募集予定／新着・発見／要確認／掲載なし）、`締切日`（日付。`deadlineDate`）、`まとめ先`（URL）、`書き込んだ日`（日付）、`募集月`（マルチセレクト：「1月」〜「12月」。なおこさんの依頼、2026-12-04。HTML の一覧の12か月の帯と同じ月。`report-generator.ts` の `parseRecruitMonths(expectedPeriod)` を `src/reports/sections.ts` に移して export し、それを使う。月が取れなければ空の配列）
+  - データベースの説明文に、HTML の一覧の URL（`https://nagaiku.top/grantsearch/api/report`）を入れる（`NOTION_REPORT_URL` が `.env` にあればその値。12か月の帯は HTML の一覧で見る）
   - `関係ない理由` の欄は作らない（`判定` にまとめた）
   - テキストは 2000 字ごとに分けて配列で書く。読むときは全要素の `plain_text` をつなぐ
 - `pullFromNotion` の動き:
@@ -298,6 +299,7 @@
   8. 2〜7 の書き込みは、全部読み終えてから1つのトランザクション。`dryRun` のときは書かずに `changed` だけ数える
 
 - [ ] **Step 1: 失敗するテストを書く**（`createFakeNotion` と、Task 5 で保存した実物の JSON を使う）
+  - `systemProps`：`expectedPeriod` が「例年1月〜3月頃」の行 → `募集月` の multi_select が「1月」「2月」「3月」。空の行 → 空の配列
   - 変換：`judgmentFromNotion("関係ない（地域が違う）")` → `{judgment:"関係ない", reason:"地域が違う"}`。`null` → 空。`"知らない値"` → `"unknown"`。`systemProps` で `auto` が無いとき `自動で外した理由` が `{select: null}`、URL が空のとき null。2001字のテキストが2要素になる。要素が2つある `rich_text` を全部つないで読む
   - 判定「関係あり」・確かめた締切あり → SQLite に写る。Notion のメモが空 → SQLite のメモも空
   - 欄「判定」が定義に無い → SQLite は1行も変わらず、エラーに「判定」が入る
