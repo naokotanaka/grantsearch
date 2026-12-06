@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=E:/nagaiku/ops/hooks/lint-edited-file.sh; [ ! -f \"$f\" ] || bash \"$f\"",
+            "timeout": 120,
+            "statusMessage": "編集したファイルを lint 中"
+          },
+          {
+            "type": "command",
+            "command": "f=E:/nagaiku/ops/hooks/ja-check.sh; [ ! -f \"$f\" ] || bash \"$f\"",
+            "timeout": 30,
+            "statusMessage": "いま書いた日本語を検査中"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=E:/nagaiku/ops/hooks/ja-reply-check.sh; [ ! -f \"$f\" ] || bash \"$f\"",
+            "timeout": 30,
+            "statusMessage": "いま書いた報告文を検査中"
+          },
+          {
+            "type": "command",
+            "command": "f=E:/nagaiku/ops/hooks/project-check.sh; [ ! -f \"$f\" ] || bash \"$f\"",
+            "timeout": 300,
+            "statusMessage": "触ったプロジェクトの typecheck・lint 中"
+          }
+        ]
+      }
+    ]
+  }
+}
