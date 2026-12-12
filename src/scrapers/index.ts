@@ -44,6 +44,7 @@ import {
   updateHumanJudgment,
 } from "../models/database";
 import { enrichGrants } from "../enrich/ai-enricher";
+import { createExtractionStore } from "../enrich/extraction-reuse";
 import { createAiJudge, matchPrograms } from "../enrich/ai-matcher";
 import { lastDeadlineDate, normalizeOrgName } from "./dedupe";
 import { isOtherMunicipality, findExcludeKeyword } from "./scope-rules";
@@ -360,6 +361,7 @@ export async function searchAllSources(): Promise<Grant[]> {
     withoutDismissed,
     judgmentExamples,
     protectedIds,
+    { store: createExtractionStore(db) },
   );
 
   // 国の公募は、毎年同じ公募が出るとは限らない。締切が過ぎたもの・対象外と判定された

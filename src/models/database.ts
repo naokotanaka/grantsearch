@@ -118,6 +118,15 @@ export function initializeSchema(db: Database.Database): void {
       found INTEGER NOT NULL DEFAULT 0,
       error TEXT
     );
+
+    -- 公式ページのAI読み取りの結果（enrich/extraction-reuse.ts）。
+    -- 対象外で掲載しなかった助成金の結果も残すため、grants への外部キーは付けない
+    CREATE TABLE IF NOT EXISTS ai_extractions (
+      grant_id TEXT PRIMARY KEY,
+      input_hash TEXT NOT NULL,
+      result TEXT NOT NULL,
+      read_at TEXT NOT NULL
+    );
   `);
 
   // 既存DB向けの列追加マイグレーション（列が既にあれば無視）
@@ -565,6 +574,55 @@ export function getRelevantGovItems(
     name: r.name,
     organization: r.organization,
   }));
+}
+
+/** 公式ページのAI読み取りの結果（助成金1件につき1行） */
+export interface AiExtractionRow {
+  grantId: string;
+  /** AIに渡した内容のハッシュ */
+  inputHash: string;
+  /** 抽出結果のJSON（反映の処理で書き換える前の値） */
+  result: string;
+  /** AIで読んだ日時（ISO） */
+  readAt: string;
+}
+
+/** AI読み取りの結果を取得する（なければ null） */
+export function getAiExtraction(
+  db: Database.Database,
+  grantId: string,
+): AiExtractionRow | null {
+  const row = db
+    .prepare("SELECT * FROM ai_extractions WHERE grant_id = ?")
+    .get(grantId) as any;
+  if (!row) return null;
+  return {
+    grantId: row.grant_id,
+    inputHash: row.input_hash,
+    result: row.result,
+    readAt: row.read_at,
+  };
+}
+
+/** AI読み取りの結果を保存する（既にあれば上書き） */
+export function saveAiExtraction(
+  db: Database.Database,
+  row: AiExtractionRow,
+): void {
+  db.prepare(
+    `INSERT INTO ai_extractions (grant_id, input_hash, result, read_at)
+     VALUES (@grantId, @inputHash, @result, @readAt)
+     ON CONFLICT(grant_id) DO UPDATE SET input_hash = excluded.input_hash,
+       result = excluded.result, read_at = excluded.read_at`,
+  ).run(row);
+}
+
+/** 指定日時より前に読んだ結果を消す */
+export function deleteAiExtractionsBefore(
+  db: Database.Database,
+  beforeIso: string,
+): void {
+  db.prepare("DELETE FROM ai_extractions WHERE read_at < ?").run(beforeIso);
 }
 
 /** 直近の検索実行でまとめた組（レポート下部の確認用） */

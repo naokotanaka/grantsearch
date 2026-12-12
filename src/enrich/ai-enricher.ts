@@ -3,6 +3,13 @@ import axios from "axios";
 import * as cheerio from "cheerio";
 import { PDFParse } from "pdf-parse";
 import { Grant, Eligibility, BenefitType } from "../models/grant";
+import {
+  extractionHash,
+  ExtractionStore,
+  pruneStore,
+  ReadStats,
+  reuseOrRead,
+} from "./extraction-reuse";
 
 /**
  * 公式ページ読み取りによる詳細情報の充填（AIエンリッチメント）
@@ -366,13 +373,21 @@ function buildJudgmentNote(examples?: JudgmentExamples): string {
  * 全助成金の公式ページを読み、詳細情報を充填する。
  * 「対象外」と判断されたものはリストから除外して返す。
  * judgmentExamples を渡すと、人間の判定履歴をAIの判断材料に加える。
+ * deps.store を渡すと、前回と同じ文章のページは前回の抽出結果を使う。
+ * deps.fetchText はページ取得の差し替え（テスト用）。
  */
 export async function enrichGrants(
   grants: Grant[],
   judgmentExamples?: JudgmentExamples,
   protectedIds?: Set<string>,
+  deps: {
+    store?: ExtractionStore;
+    fetchText?: (url: string) => Promise<string | null>;
+  } = {},
 ): Promise<Grant[]> {
   const client = getClient();
+  const fetchText = deps.fetchText ?? fetchSourceText;
+  const stats = new ReadStats();
   const enrichableCount = grants.filter(isEnrichable).length;
   if (enrichableCount > MAX_PAGES) {
     console.warn(
@@ -406,7 +421,7 @@ export async function enrichGrants(
 
     // 人間が募集要項URLを登録していればそちらを優先して読む
     const sourceUrl = grant.manualUrl || grant.url;
-    const pageText = await fetchSourceText(sourceUrl);
+    const pageText = await fetchText(sourceUrl);
     if (!pageText) {
       result.push(grant); // ページが読めなければそのまま掲載
       continue;
@@ -414,12 +429,30 @@ export async function enrichGrants(
 
     try {
       if (client) {
-        const extraction = await extractWithAI(
-          client,
-          grant,
-          pageText,
-          judgmentNote,
-        );
+        const extraction = await reuseOrRead<ExtractionResult>({
+          store: deps.store,
+          grantId: grant.id,
+          inputHash: extractionHash({
+            model: MODEL,
+            systemPrompt: SYSTEM_PROMPT,
+            schema: EXTRACTION_SCHEMA,
+            userMessage: buildUserMessage(grant, pageText),
+          }),
+          schema: EXTRACTION_SCHEMA,
+          stats,
+          read: () =>
+            extractWithAI(client, grant, pageText, {
+              // 指示文と判定履歴は1回の検索の間は変わらないので、2件目から安く読める
+              system: [
+                {
+                  type: "text",
+                  text: SYSTEM_PROMPT + judgmentNote,
+                  cache_control: { type: "ephemeral" },
+                },
+              ],
+              onUsage: (usage) => stats.addUsage(usage),
+            }),
+        });
         if (extraction.applicable === "対象外") {
           if (
             grant.manualUrl ||
@@ -456,10 +489,23 @@ export async function enrichGrants(
     }
   }
 
-  console.log(
-    `  → ${processed}ページを読み取り、対象外 ${excluded}件を除外しました`,
-  );
+  if (client) {
+    pruneStore(deps.store);
+    console.log(
+      `  → ${processed}ページを確認（前回と同じ文章 ${stats.reused}件は前回の結果を使用、AIで読み取り ${stats.aiReads}件）、対象外 ${excluded}件を除外しました`,
+    );
+    if (stats.aiReads > 0) console.log(stats.usageLine());
+  } else {
+    console.log(
+      `  → ${processed}ページを読み取り、対象外 ${excluded}件を除外しました`,
+    );
+  }
   return result;
+}
+
+/** AIに渡す user メッセージ（送信と、前回と同じ文章かの判定の両方で使う） */
+function buildUserMessage(grant: Grant, pageText: string): string {
+  return `以下は助成金「${grant.name}」（${grant.organization}）の公式ページ本文です。指定の項目を抽出してください。\n\n---\n${pageText}`;
 }
 
 /** Claude に公式ページを読ませて構造化データを抽出する */
@@ -467,23 +513,36 @@ async function extractWithAI(
   client: Anthropic,
   grant: Grant,
   pageText: string,
-  judgmentNote = "",
+  options: {
+    /** 省略時は指示文だけ（プロンプトキャッシュなし） */
+    system?: Anthropic.TextBlockParam[];
+    onUsage?: (usage: Anthropic.Usage) => void;
+  } = {},
 ): Promise<ExtractionResult> {
   const response = await client.messages.create({
     model: MODEL,
     // モデルが思考にトークンを使う場合があるため、途中で切れない十分な上限にする
     max_tokens: 4096,
-    system: SYSTEM_PROMPT + judgmentNote,
+    system: options.system ?? SYSTEM_PROMPT,
     output_config: {
       format: { type: "json_schema", schema: EXTRACTION_SCHEMA },
     },
     messages: [
       {
         role: "user",
-        content: `以下は助成金「${grant.name}」（${grant.organization}）の公式ページ本文です。指定の項目を抽出してください。\n\n---\n${pageText}`,
+        content: buildUserMessage(grant, pageText),
       },
     ],
   });
+  options.onUsage?.(response.usage);
+
+  // 途中で切れた応答・拒否された応答は、JSONとして読めても使わない
+  // （保存すると、次に読み直すまで間違った結果が残るため）
+  if (response.stop_reason !== "end_turn") {
+    throw new Error(
+      `AIの応答が最後まで返りませんでした（stop_reason: ${response.stop_reason}）`,
+    );
+  }
 
   const textBlock = response.content.find((b) => b.type === "text");
   if (!textBlock || textBlock.type !== "text") {
